@@ -26,7 +26,8 @@ import {
   ChevronDown,
   ChevronUp,
   Filter,
-  Undo2
+  Undo2,
+  Zap
 } from 'lucide-react';
 
 const NEW_WORK_STATUS_OPTIONS: WorkStatus[] = [
@@ -222,6 +223,31 @@ export default function App() {
   const hasMovedRef = useRef(false);
 
   const lastWheelTimeRef = useRef<number>(0);
+
+  // 모바일 우측 빠른 실행(⚡) 접이식 메뉴 상태
+  const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
+  const quickMenuRef = useRef<HTMLElement>(null);
+
+  // 바깥을 누르면 접기
+  useEffect(() => {
+    if (!isQuickMenuOpen) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (quickMenuRef.current && !quickMenuRef.current.contains(e.target as Node)) {
+        setIsQuickMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+    };
+  }, [isQuickMenuOpen]);
+
+  // 다른 작품을 선택하거나 검색 상태가 바뀌면 접기
+  useEffect(() => {
+    setIsQuickMenuOpen(false);
+  }, [searchState]);
 
   // 되돌리기 스낵바 상태
   const [undoInfo, setUndoInfo] = useState<UndoInfo | null>(null);
@@ -1542,47 +1568,79 @@ export default function App() {
             </div>
           )}
 
-          {/* 우측 날개 플로팅 버튼 */}
-          {(searchState.type === 'NEW_WORK' || searchState.type === 'EXACT_MATCH') && (
-            <aside 
+          {/* 우측 날개 플로팅 버튼
+              - PC(sm 이상): 카드 바깥에 글자 버튼을 세로로 펼쳐 둠 (기존과 동일)
+              - 모바일 신규: 아이콘만 있는 원형 [신규 등록] 버튼 하나
+              - 모바일 기존 작품: ⚡ 버튼을 누르면 왼쪽으로 [이동/수정][삭제]가 펼쳐짐 */}
+          {searchState.type === 'NEW_WORK' && (
+            <aside
               aria-label="빠른 실행 메뉴"
               className="absolute right-2 sm:-right-24 top-16 sm:top-20 z-40 flex flex-col gap-2 pointer-events-auto"
             >
-              {searchState.type === 'NEW_WORK' && (
-                <button
-                  type="button"
-                  onClick={handleRegister}
-                  className={`flex items-center gap-1.5 px-3 py-2.5 sm:px-3.5 sm:py-3 rounded-2xl font-bold text-xs shadow-2xl backdrop-blur-md transition-all active:scale-95 border ${themeStyles.secondaryBtn} text-white border-emerald-400/50 shadow-emerald-500/40`}
-                  title="신규 등록 (Alt+1)"
-                >
-                  <PlusCircle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-                  <span className="inline">신규 등록</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleRegister}
+                aria-label="신규 등록"
+                className={`flex items-center justify-center gap-1.5 w-10 h-10 rounded-full sm:w-auto sm:h-auto sm:px-3.5 sm:py-3 sm:rounded-2xl font-bold text-xs shadow-2xl backdrop-blur-md transition-all active:scale-95 border ${themeStyles.secondaryBtn} text-white border-emerald-400/50 shadow-emerald-500/40`}
+                title="신규 등록 (Alt+1)"
+              >
+                <PlusCircle className="w-5 h-5 shrink-0" />
+                <span className="hidden sm:inline">신규 등록</span>
+              </button>
+            </aside>
+          )}
 
-              {searchState.type === 'EXACT_MATCH' && (
+          {searchState.type === 'EXACT_MATCH' && (
+            <aside
+              ref={quickMenuRef}
+              aria-label="빠른 실행 메뉴"
+              className="absolute right-2 sm:-right-24 top-16 sm:top-20 z-40 flex flex-row-reverse items-center gap-2 sm:flex-col sm:items-stretch pointer-events-auto"
+            >
+              {/* 모바일 전용 ⚡ 토글 버튼 */}
+              <button
+                type="button"
+                onClick={() => setIsQuickMenuOpen((prev) => !prev)}
+                aria-label={isQuickMenuOpen ? '빠른 실행 메뉴 닫기' : '빠른 실행 메뉴 열기'}
+                aria-expanded={isQuickMenuOpen}
+                className={`sm:hidden flex items-center justify-center w-10 h-10 rounded-full shadow-2xl backdrop-blur-md transition-all active:scale-95 border text-white ${
+                  isQuickMenuOpen
+                    ? 'bg-slate-700 border-slate-500/50 shadow-slate-500/40'
+                    : `${themeStyles.primaryBtn} border-indigo-400/50 shadow-indigo-500/40`
+                }`}
+              >
+                {isQuickMenuOpen ? <X className="w-5 h-5" /> : <Zap className="w-5 h-5" />}
+              </button>
+
+              {/* 실행 버튼들: 모바일은 펼쳤을 때만 왼쪽으로 한 줄, PC는 항상 세로 */}
+              <div
+                className={`${isQuickMenuOpen ? 'flex animate-fade-in' : 'hidden'} sm:flex flex-row-reverse sm:flex-col gap-2`}
+              >
                 <button
                   type="button"
-                  onClick={handleMoveOrUpdate}
-                  className={`flex items-center gap-1.5 px-3 py-2.5 sm:px-3.5 sm:py-3 rounded-2xl font-bold text-xs shadow-2xl backdrop-blur-md transition-all active:scale-95 border ${themeStyles.primaryBtn} text-white border-indigo-400/50 shadow-indigo-500/40`}
+                  onClick={() => {
+                    setIsQuickMenuOpen(false);
+                    handleMoveOrUpdate();
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-2.5 sm:px-3.5 sm:py-3 rounded-2xl font-bold text-xs shadow-2xl backdrop-blur-md transition-all active:scale-95 border whitespace-nowrap ${themeStyles.primaryBtn} text-white border-indigo-400/50 shadow-indigo-500/40`}
                   title="이동 / 수정 (Alt+2)"
                 >
                   <ArrowRightLeft className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
                   <span className="inline">이동/수정</span>
                 </button>
-              )}
 
-              {searchState.type === 'EXACT_MATCH' && (
                 <button
                   type="button"
-                  onClick={handleDeleteWork}
-                  className="flex items-center gap-1.5 px-3 py-2.5 sm:px-3.5 sm:py-3 rounded-2xl font-bold text-xs shadow-2xl backdrop-blur-md transition-all active:scale-95 border bg-rose-600 hover:bg-rose-700 text-white border-rose-400/50 shadow-rose-500/40"
+                  onClick={() => {
+                    setIsQuickMenuOpen(false);
+                    handleDeleteWork();
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-2.5 sm:px-3.5 sm:py-3 rounded-2xl font-bold text-xs shadow-2xl backdrop-blur-md transition-all active:scale-95 border whitespace-nowrap bg-rose-600 hover:bg-rose-700 text-white border-rose-400/50 shadow-rose-500/40"
                   title="데이터베이스에서 완전히 삭제"
                 >
                   <Trash2 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
                   <span className="inline">삭제</span>
                 </button>
-              )}
+              </div>
             </aside>
           )}
 
