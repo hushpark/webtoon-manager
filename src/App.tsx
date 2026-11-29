@@ -1571,7 +1571,7 @@ export default function App() {
           {/* 우측 날개 플로팅 버튼
               - PC(sm 이상): 카드 바깥에 글자 버튼을 세로로 펼쳐 둠 (기존과 동일)
               - 모바일 신규: 아이콘만 있는 원형 [신규 등록] 버튼 하나
-              - 모바일 기존 작품: ⚡ 버튼을 누르면 왼쪽으로 [이동/수정][삭제]가 펼쳐짐 */}
+              - 모바일 기존 작품: ⚡ 버튼을 누르면 왼쪽에 [이동/수정] 아래 [삭제]가 세로로 펼쳐짐 */}
           {searchState.type === 'NEW_WORK' && (
             <aside
               aria-label="빠른 실행 메뉴"
@@ -1594,7 +1594,7 @@ export default function App() {
             <aside
               ref={quickMenuRef}
               aria-label="빠른 실행 메뉴"
-              className="absolute right-2 sm:-right-24 top-16 sm:top-20 z-40 flex flex-row-reverse items-center gap-2 sm:flex-col sm:items-stretch pointer-events-auto"
+              className="absolute right-2 sm:-right-24 top-16 sm:top-20 z-40 flex flex-row-reverse items-start gap-2 sm:flex-col sm:items-stretch pointer-events-auto"
             >
               {/* 모바일 전용 ⚡ 토글 버튼 */}
               <button
@@ -1611,9 +1611,9 @@ export default function App() {
                 {isQuickMenuOpen ? <X className="w-5 h-5" /> : <Zap className="w-5 h-5" />}
               </button>
 
-              {/* 실행 버튼들: 모바일은 펼쳤을 때만 왼쪽으로 한 줄, PC는 항상 세로 */}
+              {/* 실행 버튼들: 모바일은 펼쳤을 때만 ⚡ 왼쪽에 세로로(이동/수정 → 삭제), PC는 항상 세로 */}
               <div
-                className={`${isQuickMenuOpen ? 'flex animate-fade-in' : 'hidden'} sm:flex flex-row-reverse sm:flex-col gap-2`}
+                className={`${isQuickMenuOpen ? 'flex animate-fade-in' : 'hidden'} sm:flex flex-col gap-2`}
               >
                 <button
                   type="button"
