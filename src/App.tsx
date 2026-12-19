@@ -67,6 +67,27 @@ type SortOption =
   | 'ep_desc' 
   | 'ep_asc';
 
+// 시즌 번호를 입력·표시하는 분류
+const SEASON_STATUSES: string[] = [
+  '연재중', '시즌 완결', '휴재', '본거_연재중', '본거_시즌완결', '본거_휴재'
+];
+
+const isSeasonStatus = (status?: string) => !!status && SEASON_STATUSES.includes(status);
+
+// 분류 라벨 (시즌이 있으면 '시즌2 완결', '본거-시즌3 연재중' 형태)
+// compact=true 이면 좁은 칸용으로 'S2 완결' 형태
+const formatStatusLabel = (status?: string, season?: number | null, compact = false) => {
+  if (!status) return '기타';
+  const base = status.replace('_', '-');
+  if (!season || season < 1 || !isSeasonStatus(status)) return base;
+
+  const isBought = status.startsWith('본거_');
+  const core = status.replace('본거_', '');
+  const word = core === '시즌 완결' || core === '시즌완결' ? '완결' : core;
+  const seasonText = compact ? `S${season}` : `시즌${season}`;
+  return `${isBought ? '본거-' : ''}${seasonText} ${word}`;
+};
+
 type BuiltInFilterKey = 'unread' | 'hasMemo' | 'overRead';
 
 type CustomFilterType = 
@@ -77,7 +98,8 @@ type CustomFilterType =
   | 'title_includes'// 제목 포함 단어
   | 'memo_includes' // 비고 포함 단어
   | 'read_within'   // 최근 N일 이내 열람
-  | 'read_older';   // N일 이상 미열람 (방치)
+  | 'read_older'    // N일 이상 미열람 (방치)
+  | 'season_gte';   // 시즌 >= N
 
 interface CustomFilter {
   id: string;
@@ -97,6 +119,7 @@ const CUSTOM_FILTER_TYPE_OPTIONS: { type: CustomFilterType; label: string; place
   { type: 'memo_includes', label: '비고(메모)에 단어 포함', placeholder: '예: 몰아보기' },
   { type: 'read_within', label: '최근 N일 이내 본 작품', placeholder: '예: 7', isNumber: true },
   { type: 'read_older', label: 'N일 이상 안 본 방치 작품', placeholder: '예: 30', isNumber: true },
+  { type: 'season_gte', label: '시즌 ≥ N', placeholder: '예: 2', isNumber: true },
 ];
 
 // 되돌리기(Undo) 스낵바 관련
@@ -142,6 +165,7 @@ export default function App() {
   const [episodeInput, setEpisodeInput] = useState<string>('');
   const [myEpisodeInput, setMyEpisodeInput] = useState<string>('');
   const [memoInput, setMemoInput] = useState<string>('');
+  const [seasonInput, setSeasonInput] = useState<string>('');
   const [isMemoExpanded, setIsMemoExpanded] = useState<boolean>(false);
   const [logs, setLogs] = useState<string[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -564,6 +588,7 @@ export default function App() {
     setEpisodeInput('');
     setMyEpisodeInput('');
     setMemoInput('');
+    setSeasonInput('');
     setIsMemoExpanded(false);
     setErrorMessage(null);
     if (searchInputRef.current) searchInputRef.current.focus();
@@ -581,6 +606,7 @@ export default function App() {
       setEpisodeInput('');
       setMyEpisodeInput('');
       setMemoInput('');
+      setSeasonInput('');
       setIsMemoExpanded(false);
       return;
     }
@@ -610,6 +636,7 @@ export default function App() {
         setEpisodeInput(String(exact.episode || ''));
         setMyEpisodeInput(String(exact.my_episode !== undefined ? exact.my_episode : ''));
         setMemoInput(exact.memo || '');
+        setSeasonInput(exact.season ? String(exact.season) : '');
         setSelectedStatus(exact.status as WorkStatus);
       } else {
         setSearchState({ type: 'NEW_WORK', query: trimmed });
@@ -617,6 +644,7 @@ export default function App() {
         setEpisodeInput('');
         setMyEpisodeInput('');
         setMemoInput('');
+        setSeasonInput('');
       }
     }
   };
@@ -628,6 +656,7 @@ export default function App() {
     setEpisodeInput(String(work.episode || ''));
     setMyEpisodeInput(String(work.my_episode !== undefined ? work.my_episode : ''));
     setMemoInput(work.memo || '');
+    setSeasonInput(work.season ? String(work.season) : '');
     setSelectedStatus(work.status as WorkStatus);
     setLogs((prev) => Array.from(new Set([work.title, ...prev])).slice(0, 10));
     resetTimer();
@@ -657,10 +686,12 @@ export default function App() {
       setEpisodeInput(String(exact.episode || ''));
       setMyEpisodeInput(String(exact.my_episode !== undefined ? exact.my_episode : ''));
       setMemoInput(exact.memo || '');
+      setSeasonInput(exact.season ? String(exact.season) : '');
       setSelectedStatus(exact.status as WorkStatus);
     } else {
       setSearchState({ type: 'NEW_WORK', query: trimmed });
       setMemoInput('');
+      setSeasonInput('');
     }
   };
 
@@ -722,6 +753,7 @@ export default function App() {
       my_episode: myEp,
       status: selectedStatus,
       memo: memoInput.trim() || null,
+      season: seasonInput !== '' && Number(seasonInput) > 0 ? Number(seasonInput) : null,
       has_fire_emoji: hasFire,
       created_at: nowIso,
       updated_at: nowIso,
@@ -773,6 +805,7 @@ export default function App() {
         episode: totalEp,
         my_episode: myEp,
         memo: memoInput.trim() || null,
+        season: seasonInput !== '' && Number(seasonInput) > 0 ? Number(seasonInput) : null,
         updated_at: nowIso,
         last_read_at: nextLastReadAt
       })
@@ -1031,6 +1064,8 @@ export default function App() {
         return daysElapsed <= numVal;
       case 'read_older':
         return daysElapsed >= numVal;
+      case 'season_gte':
+        return (work.season || 0) >= numVal;
       default:
         return true;
     }
@@ -1124,11 +1159,6 @@ export default function App() {
       return 0;
     });
   }, [allWorks, activeTab, sortOption, builtInFilters, customFilters, activeCustomFilterIds]);
-
-  const formatStatusLabel = (status?: string) => {
-    if (!status) return '기타';
-    return status.replace('_', '-');
-  };
 
   const formatWorkDate = (dateStr?: string) => {
     if (!dateStr) return null;
@@ -1267,7 +1297,7 @@ export default function App() {
                         </div>
 
                         <span className="w-16 text-center text-[10px] bg-slate-100 text-slate-700 px-1 py-0.5 rounded font-bold border border-slate-200 truncate whitespace-nowrap">
-                          {formatStatusLabel(work.status)}
+                          {formatStatusLabel(work.status, work.season, true)}
                         </span>
                       </div>
                     </div>
@@ -1342,7 +1372,7 @@ export default function App() {
                     </button>
 
                     <span className="bg-blue-600 text-white font-bold px-2 py-0.5 rounded text-[11px] shadow-xs">
-                      현재: {formatStatusLabel(searchState.work.status)}
+                      현재: {formatStatusLabel(searchState.work.status, searchState.work.season)}
                     </span>
                   </div>
                 </div>
@@ -1497,7 +1527,7 @@ export default function App() {
           <div>
             <div className="flex justify-between items-center mb-1.5">
               <label className="block text-xs font-bold text-slate-700">
-                분류 선택 {selectedStatus && <span className="text-indigo-600 font-extrabold">({formatStatusLabel(selectedStatus)})</span>}
+                분류 선택 {selectedStatus && <span className="text-indigo-600 font-extrabold">({formatStatusLabel(selectedStatus, seasonInput ? Number(seasonInput) : null)})</span>}
               </label>
               <span className="text-[10px] text-slate-400">버튼 클릭</span>
             </div>
@@ -1551,6 +1581,51 @@ export default function App() {
                     </button>
                   );
                 })}
+              </div>
+            )}
+
+            {/* 시즌 번호 입력: 연재중 / 시즌 완결 / 휴재 (본거 포함) 분류일 때만 표시 */}
+            {searchState.type !== 'IDLE' && isSeasonStatus(selectedStatus) && (
+              <div className="mt-2 flex items-center gap-2 p-2 bg-indigo-50/60 border border-indigo-200 rounded-xl">
+                <span className="text-xs font-bold text-indigo-800 shrink-0">시즌</span>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSeasonInput((prev) => {
+                        const next = (Number(prev) || 0) - 1;
+                        return next >= 1 ? String(next) : '';
+                      })
+                    }
+                    className="w-8 h-8 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-black active:scale-95"
+                    aria-label="시즌 1 줄이기"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={seasonInput}
+                    placeholder="없음"
+                    onChange={(e) => {
+                      const val = e.target.value.replace(/[^0-9]/g, '').replace(/^0+/, '');
+                      setSeasonInput(val);
+                    }}
+                    className="w-12 h-8 text-center rounded-lg bg-white border border-indigo-200 text-sm font-black text-indigo-900 placeholder:text-slate-300 placeholder:font-bold"
+                    aria-label="시즌 번호"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSeasonInput((prev) => String((Number(prev) || 0) + 1))}
+                    className="w-8 h-8 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-black active:scale-95"
+                    aria-label="시즌 1 늘리기"
+                  >
+                    +
+                  </button>
+                </div>
+                <span className="text-[10px] text-slate-500 truncate min-w-0">
+                  {seasonInput ? `→ ${formatStatusLabel(selectedStatus, Number(seasonInput))}` : '시즌이 없으면 비워 두세요'}
+                </span>
               </div>
             )}
 
@@ -2096,7 +2171,7 @@ export default function App() {
                         </button>
 
                         <span className="flex-1 py-0.5 px-1.5 text-[11px] bg-slate-200/90 text-slate-800 rounded font-bold shrink-0 border border-slate-300/60 text-center truncate flex items-center justify-center gap-1">
-                          <span>{formatStatusLabel(work.status)}</span>
+                          <span className="truncate">{formatStatusLabel(work.status, work.season)}</span>
                           {dateInfo && (
                             <span className={`text-[10px] font-mono ${dateInfo.isThisYear ? 'text-indigo-700 font-black' : 'text-amber-700 font-bold'}`}>
                               ({dateInfo.text})
