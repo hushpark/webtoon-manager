@@ -2132,11 +2132,11 @@ export default function App() {
                       <Copy className="w-3.5 h-3.5 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 hidden sm:inline" />
                     </div>
 
-                    {/* 오른쪽: 회차 및 상태 버튼 (160px 너비) */}
+                    {/* 오른쪽: 회차 및 상태 버튼 (190px 너비 · '본거-시즌10 완결'까지 표시) */}
                     <div className="flex flex-col items-end gap-0.5 shrink-0 whitespace-nowrap my-auto">
                       
                       {/* 1층: 회차 박스 */}
-                      <div className={`border rounded-md text-[10px] sm:text-[11px] font-bold shadow-2xs flex items-center font-mono tabular-nums w-[160px] justify-between overflow-hidden select-none pointer-events-none ${getEpisodeBoxStyle(myEp, totalEp)}`}>
+                      <div className={`border rounded-md text-[10px] sm:text-[11px] font-bold shadow-2xs flex items-center font-mono tabular-nums w-[190px] justify-between overflow-hidden select-none pointer-events-none ${getEpisodeBoxStyle(myEp, totalEp)}`}>
                         <div 
                           onWheel={(e) => handleListWheel(e, work, 'MY')}
                           className="px-1.5 py-0.5 bg-amber-50/50 hover:bg-amber-100/80 transition-colors flex-1 text-left pointer-events-auto"
@@ -2161,7 +2161,7 @@ export default function App() {
                       </div>
                       
                       {/* 2층: +1 버튼 + 상태 태그 */}
-                      <div className="flex items-center gap-1 w-[160px] justify-end">
+                      <div className="flex items-center gap-1 w-[190px] justify-end">
                         <button
                           onClick={(e) => handleQuickIncrementMyEpisode(work, e)}
                           className="px-1.5 py-0.5 bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-black rounded border border-amber-600 transition-all flex items-center gap-0.5 shadow-xs shrink-0 active:scale-95"
@@ -2171,9 +2171,9 @@ export default function App() {
                         </button>
 
                         <span className="flex-1 py-0.5 px-1.5 text-[11px] bg-slate-200/90 text-slate-800 rounded font-bold shrink-0 border border-slate-300/60 text-center truncate flex items-center justify-center gap-1">
-                          <span className="truncate">{formatStatusLabel(work.status, work.season)}</span>
+                          <span className="truncate min-w-0">{formatStatusLabel(work.status, work.season)}</span>
                           {dateInfo && (
-                            <span className={`text-[10px] font-mono ${dateInfo.isThisYear ? 'text-indigo-700 font-black' : 'text-amber-700 font-bold'}`}>
+                            <span className={`shrink-0 text-[10px] font-mono ${dateInfo.isThisYear ? 'text-indigo-700 font-black' : 'text-amber-700 font-bold'}`}>
                               ({dateInfo.text})
                             </span>
                           )}
