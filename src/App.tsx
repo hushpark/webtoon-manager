@@ -2088,9 +2088,10 @@ export default function App() {
                   >
                     {/* 왼쪽: 제목 + 비고 아이콘 버튼 */}
                     <div className="flex items-center gap-1.5 min-w-0 flex-1 my-auto pr-1">
+                      {/* PC: D-day 배지를 제목 왼쪽에 별도 칸으로 */}
                       {remainingFireDays !== null && (
                         <span 
-                          className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-black shrink-0 ${
+                          className={`hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-black shrink-0 ${
                             remainingFireDays <= 1 
                               ? 'bg-rose-100 text-rose-700 border border-rose-300 animate-pulse' 
                               : 'bg-amber-100 text-amber-800 border border-amber-300'
@@ -2103,6 +2104,20 @@ export default function App() {
                       )}
 
                       <span className="font-bold text-sm text-slate-900 group-hover:text-indigo-600 leading-tight line-clamp-2">
+                        {/* 모바일: D-day 배지를 제목 글자 맨 앞에 붙여서 한 흐름으로 표시 (제목 폭 확보) */}
+                        {remainingFireDays !== null && (
+                          <span
+                            className={`sm:hidden inline-flex items-center gap-0.5 px-1 mr-1 rounded text-[10px] font-black align-[1px] leading-[16px] ${
+                              remainingFireDays <= 1
+                                ? 'bg-rose-100 text-rose-700 border border-rose-300'
+                                : 'bg-amber-100 text-amber-800 border border-amber-300'
+                            }`}
+                            title={`신규 탭 유지 기한: ${remainingFireDays}일 남음`}
+                          >
+                            <Flame className="w-2.5 h-2.5 fill-current shrink-0" />
+                            {remainingFireDays === 0 ? 'D-Day' : `D-${remainingFireDays}`}
+                          </span>
+                        )}
                         {work.title}
                       </span>
 
@@ -2338,12 +2353,4 @@ export default function App() {
       )}
 
       {toastMessage && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-2xl z-50 flex items-center gap-2 backdrop-blur-sm border border-slate-700 pointer-events-none animate-fade-in">
-          <Check className="w-4 h-4 text-emerald-400" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
-    </div>
-  );
-}
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-2xl z-50 flex items-center gap-2 backdrop-blur-sm border border-slate-700 
