@@ -2083,11 +2083,11 @@ export default function App() {
                   <div 
                     key={work.id}
                     onClick={() => handleSelectSuggestion(work)}
-                    className="p-1.5 sm:p-2 bg-slate-50/90 hover:bg-slate-100 border border-slate-200/90 rounded-xl flex items-center justify-between cursor-pointer transition-all active:scale-[0.99] group gap-2 shadow-2xs min-h-[48px]"
+                    className="p-1.5 sm:p-2 bg-slate-50/90 hover:bg-slate-100 border border-slate-200/90 rounded-xl flex flex-col items-stretch gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-2 cursor-pointer transition-all active:scale-[0.99] group shadow-2xs min-h-[48px]"
                     title="클릭 시 상단 편집창으로 로드 및 제목 복사"
                   >
-                    {/* 왼쪽: 제목 + 비고 아이콘 버튼 */}
-                    <div className="flex items-center gap-1.5 min-w-0 flex-1 my-auto pr-1">
+                    {/* 제목 + 비고 아이콘 (모바일: 윗줄 전체 폭 · PC: 왼쪽) */}
+                    <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto sm:flex-1 sm:my-auto sm:pr-1">
                       {/* PC: D-day 배지를 제목 왼쪽에 별도 칸으로 */}
                       {remainingFireDays !== null && (
                         <span 
@@ -2103,7 +2103,7 @@ export default function App() {
                         </span>
                       )}
 
-                      <span className="font-bold text-sm text-slate-900 group-hover:text-indigo-600 leading-tight line-clamp-2">
+                      <span className="font-bold text-sm text-slate-900 group-hover:text-indigo-600 leading-tight min-w-0 flex-1 truncate sm:flex-initial sm:whitespace-normal sm:line-clamp-2">
                         {/* 모바일: D-day 배지를 제목 글자 맨 앞에 붙여서 한 흐름으로 표시 (제목 폭 확보) */}
                         {remainingFireDays !== null && (
                           <span
@@ -2147,11 +2147,11 @@ export default function App() {
                       <Copy className="w-3.5 h-3.5 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 hidden sm:inline" />
                     </div>
 
-                    {/* 오른쪽: 회차 및 상태 버튼 (190px 너비 · '본거-시즌10 완결'까지 표시) */}
-                    <div className="flex flex-col items-end gap-0.5 shrink-0 whitespace-nowrap my-auto">
+                    {/* 회차 + 상태 (모바일: 아랫줄 한 줄 · PC: 오른쪽 2층, 190px 너비) */}
+                    <div className="flex flex-row items-center gap-1 w-full sm:w-auto sm:flex-col sm:items-end sm:gap-0.5 shrink-0 whitespace-nowrap sm:my-auto">
                       
-                      {/* 1층: 회차 박스 */}
-                      <div className={`border rounded-md text-[10px] sm:text-[11px] font-bold shadow-2xs flex items-center font-mono tabular-nums w-[190px] justify-between overflow-hidden select-none pointer-events-none ${getEpisodeBoxStyle(myEp, totalEp)}`}>
+                      {/* 회차 박스 */}
+                      <div className={`border rounded-md text-[10px] sm:text-[11px] font-bold shadow-2xs flex items-center font-mono tabular-nums w-[128px] shrink-0 sm:w-[190px] justify-between overflow-hidden select-none pointer-events-none ${getEpisodeBoxStyle(myEp, totalEp)}`}>
                         <div 
                           onWheel={(e) => handleListWheel(e, work, 'MY')}
                           className="px-1.5 py-0.5 bg-amber-50/50 hover:bg-amber-100/80 transition-colors flex-1 text-left pointer-events-auto"
@@ -2175,8 +2175,8 @@ export default function App() {
                         </div>
                       </div>
                       
-                      {/* 2층: +1 버튼 + 상태 태그 */}
-                      <div className="flex items-center gap-1 w-[190px] justify-end">
+                      {/* +1 버튼 + 상태 태그 (모바일: 남은 폭 전부 사용) */}
+                      <div className="flex items-center gap-1 flex-1 min-w-0 sm:flex-none sm:w-[190px] justify-end">
                         <button
                           onClick={(e) => handleQuickIncrementMyEpisode(work, e)}
                           className="px-1.5 py-0.5 bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-black rounded border border-amber-600 transition-all flex items-center gap-0.5 shadow-xs shrink-0 active:scale-95"
@@ -2185,7 +2185,7 @@ export default function App() {
                           <Plus className="w-2.5 h-2.5" />1
                         </button>
 
-                        <span className="flex-1 py-0.5 px-1.5 text-[11px] bg-slate-200/90 text-slate-800 rounded font-bold shrink-0 border border-slate-300/60 text-center truncate flex items-center justify-center gap-1">
+                        <span className="flex-1 min-w-0 py-0.5 px-1.5 text-[11px] bg-slate-200/90 text-slate-800 rounded font-bold border border-slate-300/60 text-center truncate flex items-center justify-center gap-1">
                           <span className="truncate min-w-0">{formatStatusLabel(work.status, work.season)}</span>
                           {dateInfo && (
                             <span className={`shrink-0 text-[10px] font-mono ${dateInfo.isThisYear ? 'text-indigo-700 font-black' : 'text-amber-700 font-bold'}`}>
