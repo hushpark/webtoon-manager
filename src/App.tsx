@@ -27,7 +27,10 @@ import {
   ChevronUp,
   Filter,
   Undo2,
-  Zap
+  Zap,
+  FileSearch,
+  Download,
+  Upload
 } from 'lucide-react';
 
 const NEW_WORK_STATUS_OPTIONS: WorkStatus[] = [
@@ -121,6 +124,60 @@ const CUSTOM_FILTER_TYPE_OPTIONS: { type: CustomFilterType; label: string; place
   { type: 'read_older', label: 'N일 이상 안 본 방치 작품', placeholder: '예: 30', isNumber: true },
   { type: 'season_gte', label: '시즌 ≥ N', placeholder: '예: 2', isNumber: true },
 ];
+
+// ================================
+// 📂 제목 파일 비교 관련
+// ================================
+const TITLE_COMPARE_STORAGE_KEY = 'webtoon_title_compare_v1';
+
+interface TitleCompareResult {
+  fileName: string;
+  totalCount: number;     // 파일에서 읽은 제목 수 (파일 내 중복 제거 후)
+  duplicateCount: number; // 비교 당시 이미 등록돼 있던 수
+  titles: string[];       // 비교 당시 새 제목 목록
+  createdAt: string;
+}
+
+// 회차 확인용 검색 사이트
+const TITLE_SEARCH_SITES: { label: string; url: (q: string) => string }[] = [
+  { label: '네이버', url: (q) => `https://search.naver.com/search.naver?query=${encodeURIComponent(q)}` },
+  { label: 'N웹툰', url: (q) => `https://comic.naver.com/search?keyword=${encodeURIComponent(q)}` },
+  { label: '카카오', url: (q) => `https://page.kakao.com/search/result?keyword=${encodeURIComponent(q)}` },
+  { label: '시리즈', url: (q) => `https://series.naver.com/search/search.series?t=all&fs=default&q=${encodeURIComponent(q)}` }
+];
+
+// 비교용 키: 띄어쓰기·특수문자·대소문자 무시
+const titleCompareKey = (title: string) => {
+  const base = title.normalize('NFC').toLowerCase();
+  const stripped = base.replace(/[\s\p{P}\p{S}]/gu, '');
+  return stripped || base.replace(/\s+/g, '');
+};
+
+// 텍스트 파일 디코딩 (UTF-8 우선, 실패 시 EUC-KR / 옛 메모장 ANSI)
+const decodeTitleFile = (buffer: ArrayBuffer) => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    return new TextDecoder('euc-kr').decode(buffer);
+  }
+};
+
+// 한 줄에 제목 하나 · 번호/기호/빈 줄/# 메모 줄 정리 · 파일 안 중복 제거
+const parseTitleLines = (text: string) => {
+  const seen = new Set<string>();
+  const titles: string[] = [];
+  for (const rawLine of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+    let line = rawLine.split('\t')[0].trim(); // 엑셀에서 여러 열을 복사한 경우 첫 열만
+    if (!line || line.startsWith('#')) continue;
+    line = line.replace(/^(?:\d+\s*[.)]\s+|\d+\)\s*|[-*•·▪◦‣]\s*)/, '').trim();
+    if (!line) continue;
+    const key = titleCompareKey(line);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    titles.push(line);
+  }
+  return titles;
+};
 
 // 되돌리기(Undo) 스낵바 관련
 const UNDO_DURATION_MS = 5000;
@@ -327,6 +384,170 @@ export default function App() {
     setTimeout(() => setToastMessage(null), 1500);
   };
 
+  // ================================
+  // 📂 제목 파일 비교
+  // ================================
+  const [isCompareOpen, setIsCompareOpen] = useState(false);
+  const [compareMode, setCompareMode] = useState<'ONE' | 'BULK'>('ONE');
+  const [compareResult, setCompareResult] = useState<TitleCompareResult | null>(() => {
+    try {
+      const saved = localStorage.getItem(TITLE_COMPARE_STORAGE_KEY);
+      return saved ? (JSON.parse(saved) as TitleCompareResult) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [bulkExcluded, setBulkExcluded] = useState<string[]>([]);
+  const [isBulkSaving, setIsBulkSaving] = useState(false);
+  const compareFileInputRef = useRef<HTMLInputElement>(null);
+
+  // 비교 결과를 이 브라우저에 저장
+  useEffect(() => {
+    try {
+      if (compareResult) localStorage.setItem(TITLE_COMPARE_STORAGE_KEY, JSON.stringify(compareResult));
+      else localStorage.removeItem(TITLE_COMPARE_STORAGE_KEY);
+    } catch {
+      /* 저장 실패는 무시 */
+    }
+  }, [compareResult]);
+
+  // 등록된 작품 키 목록
+  const registeredTitleKeys = useMemo(
+    () => new Set(allWorks.map((w) => titleCompareKey(w.title))),
+    [allWorks]
+  );
+
+  // 아직 등록되지 않은 남은 새 제목 (등록하면 자동으로 빠짐)
+  const remainingNewTitles = useMemo(
+    () => (compareResult ? compareResult.titles.filter((t) => !registeredTitleKeys.has(titleCompareKey(t))) : []),
+    [compareResult, registeredTitleKeys]
+  );
+
+  const bulkSelectedTitles = remainingNewTitles.filter((t) => !bulkExcluded.includes(t));
+
+  const handleCompareButton = () => {
+    if (remainingNewTitles.length > 0) {
+      setIsCompareOpen(true);
+    } else {
+      compareFileInputRef.current?.click();
+    }
+  };
+
+  const handleCompareFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // 같은 파일을 다시 골라도 동작하도록
+    if (!file) return;
+
+    try {
+      const text = decodeTitleFile(await file.arrayBuffer());
+      const titles = parseTitleLines(text);
+      if (titles.length === 0) {
+        setErrorMessage('⚠️ 파일에서 제목을 찾지 못했습니다. 한 줄에 제목 하나씩 적어 주세요.');
+        return;
+      }
+      const newTitles = titles.filter((t) => !registeredTitleKeys.has(titleCompareKey(t)));
+      setCompareResult({
+        fileName: file.name,
+        totalCount: titles.length,
+        duplicateCount: titles.length - newTitles.length,
+        titles: newTitles,
+        createdAt: new Date().toISOString()
+      });
+      setBulkExcluded([]);
+      setIsCompareOpen(true);
+    } catch (err) {
+      setErrorMessage(`⚠️ 파일을 읽지 못했습니다. (${err instanceof Error ? err.message : String(err)})`);
+    }
+  };
+
+  const handleClearCompare = () => {
+    setCompareResult(null);
+    setBulkExcluded([]);
+    setIsCompareOpen(false);
+  };
+
+  const copyText = async (text: string, doneMessage: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    showToast(doneMessage);
+  };
+
+  const handleDownloadNewTitles = () => {
+    if (remainingNewTitles.length === 0) return;
+    const blob = new Blob(['\uFEFF' + remainingNewTitles.join('\r\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `새제목_${stamp}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  // 1번 방식: 위쪽 입력칸에 제목을 넣고 창 닫기
+  const handleCompareRegisterOne = (title: string) => {
+    setIsCompareOpen(false);
+    setSearchInput(title);
+    executeSearch(title);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // 2번 방식: 선택한 제목을 0화 · 연재중으로 한꺼번에 등록
+  const handleCompareRegisterBulk = async () => {
+    const targets = bulkSelectedTitles;
+    if (targets.length === 0 || isBulkSaving) return;
+    if (!window.confirm(`선택한 ${targets.length}개를 '0화 · 연재중'으로 등록할까요?\n등록 후 7일간 신규 탭에 모입니다.`)) return;
+
+    setIsBulkSaving(true);
+    const nowIso = new Date().toISOString();
+    const rows = targets.map((title) => ({
+      title,
+      title_clean: cleanTitle(title),
+      episode: 0,
+      my_episode: 0,
+      status: '연재중' as WorkStatus,
+      memo: null,
+      season: null,
+      has_fire_emoji: true,
+      created_at: nowIso,
+      updated_at: nowIso,
+      last_read_at: nowIso
+    }));
+
+    let savedCount = 0;
+    let failMessage = '';
+    for (let i = 0; i < rows.length; i += 100) {
+      const chunk = rows.slice(i, i + 100);
+      const { error } = await supabase.from('works').insert(chunk);
+      if (error) {
+        failMessage = error.message;
+        break;
+      }
+      savedCount += chunk.length;
+    }
+
+    setIsBulkSaving(false);
+    setBulkExcluded([]);
+    await fetchAllWorks();
+
+    if (failMessage) {
+      setErrorMessage(`일괄 등록 중 실패했습니다. ${savedCount}개 등록됨 (${failMessage})`);
+    } else {
+      showToast(`✅ ${savedCount}개 등록 완료 · 신규 탭에서 회차를 채워 주세요`);
+    }
+  };
+
   // 커스텀 필터 변경 시 localStorage 동기화
   useEffect(() => {
     try {
@@ -462,6 +683,11 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isCompareOpen) {
+        if (e.key === 'Escape') setIsCompareOpen(false);
+        return;
+      }
+
       if (quickMemoModal.isOpen) {
         if (e.key === 'Escape') {
           setQuickMemoModal((prev) => ({ ...prev, isOpen: false }));
@@ -485,7 +711,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [searchState, selectedStatus, episodeInput, myEpisodeInput, memoInput, searchInput, quickMemoModal.isOpen, isFilterOpen]);
+  }, [searchState, selectedStatus, episodeInput, myEpisodeInput, memoInput, searchInput, quickMemoModal.isOpen, isFilterOpen, isCompareOpen]);
 
   useEffect(() => {
     const handleMove = (clientY: number, clientX: number) => {
@@ -765,7 +991,7 @@ export default function App() {
       handleReset();
       fetchAllWorks();
     } else {
-      setErrorMessage(`등록에 실패했습니다. ({error.message})`);
+      setErrorMessage(`등록에 실패했습니다. (${error.message})`);
     }
   };
 
@@ -816,7 +1042,7 @@ export default function App() {
       handleReset();
       fetchAllWorks();
     } else {
-      setErrorMessage(`수정에 실패했습니다. ({error.message})`);
+      setErrorMessage(`수정에 실패했습니다. (${error.message})`);
     }
   };
 
@@ -838,7 +1064,7 @@ export default function App() {
       setQuickMemoModal((prev) => ({ ...prev, isOpen: false }));
       showToast(`📝 '${target.title}' 비고 저장 완료`);
     } else {
-      setErrorMessage(`비고 저장에 실패했습니다. ({error.message})`);
+      setErrorMessage(`비고 저장에 실패했습니다. (${error.message})`);
     }
   };
 
@@ -861,7 +1087,7 @@ export default function App() {
         handleReset();
         fetchAllWorks();
       } else {
-        setErrorMessage(`삭제에 실패했습니다. ({error.message})`);
+        setErrorMessage(`삭제에 실패했습니다. (${error.message})`);
       }
     }
   };
@@ -1987,6 +2213,33 @@ export default function App() {
                 )}
               </div>
 
+              {/* 📂 제목 파일 비교 버튼 */}
+              <button
+                type="button"
+                onClick={handleCompareButton}
+                className={`relative inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold border transition-all active:scale-95 cursor-pointer ${
+                  remainingNewTitles.length > 0
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+                title="제목 텍스트 파일을 올려 아직 없는 제목만 골라냅니다."
+              >
+                <FileSearch className="w-3 h-3 shrink-0" />
+                <span className="hidden sm:inline">제목 비교</span>
+                {remainingNewTitles.length > 0 && (
+                  <span className="px-1.5 bg-emerald-600 text-white rounded-full text-[10px] font-black leading-[14px]">
+                    {remainingNewTitles.length}
+                  </span>
+                )}
+              </button>
+              <input
+                ref={compareFileInputRef}
+                type="file"
+                accept=".txt,text/plain"
+                onChange={handleCompareFile}
+                className="hidden"
+              />
+
               {/* 1차/2차 스마트 정렬 드롭다운 */}
               <select
                 value={sortOption}
@@ -2219,6 +2472,210 @@ export default function App() {
       </main>
 
       {/* 하단 전체 목록에서 [📝] 아이콘 직접 터치 시 열리는 즉시 수정 팝업 */}
+      {/* 📂 제목 파일 비교 창 */}
+      {isCompareOpen && compareResult && (
+        <div
+          onClick={() => setIsCompareOpen(false)}
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[520px] h-[85dvh] sm:h-auto sm:max-h-[85vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+          >
+            {/* 머리 */}
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 shrink-0">
+              <FileSearch className="w-4 h-4 text-emerald-600 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-extrabold text-slate-900">제목 파일 비교</div>
+                <div className="text-[10px] text-slate-400 font-bold truncate">{compareResult.fileName}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => compareFileInputRef.current?.click()}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 shrink-0"
+              >
+                <Upload className="w-3 h-3" />새 파일
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsCompareOpen(false)}
+                className="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 shrink-0"
+                aria-label="닫기"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* 요약 */}
+            <div className="grid grid-cols-3 gap-1.5 px-4 pt-3 shrink-0">
+              <div className="bg-slate-50 rounded-lg py-1.5 text-center">
+                <div className="text-base font-black text-slate-800">{compareResult.totalCount}</div>
+                <div className="text-[10px] font-bold text-slate-500">파일 제목</div>
+              </div>
+              <div className="bg-slate-50 rounded-lg py-1.5 text-center">
+                <div className="text-base font-black text-slate-800">{compareResult.totalCount - remainingNewTitles.length}</div>
+                <div className="text-[10px] font-bold text-slate-500">이미 있음</div>
+              </div>
+              <div className="bg-emerald-50 rounded-lg py-1.5 text-center">
+                <div className="text-base font-black text-emerald-700">{remainingNewTitles.length}</div>
+                <div className="text-[10px] font-bold text-emerald-700">새 제목</div>
+              </div>
+            </div>
+
+            {/* 방식 선택 */}
+            <div className="grid grid-cols-2 gap-1 mx-4 mt-2.5 p-1 bg-slate-100 rounded-xl shrink-0 text-xs font-extrabold">
+              {([
+                ['ONE', '하나씩 확인'],
+                ['BULK', '한꺼번에 등록']
+              ] as const).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setCompareMode(mode)}
+                  className={`py-1.5 rounded-lg transition-all ${
+                    compareMode === mode ? 'bg-white text-indigo-700 shadow-xs border border-indigo-200' : 'text-slate-500'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* 목록 */}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-2.5 space-y-1.5">
+              {remainingNewTitles.length === 0 ? (
+                <div className="py-10 text-center text-xs font-bold text-slate-400 space-y-2">
+                  <div>🎉 새 제목을 모두 등록했습니다.</div>
+                  <button
+                    type="button"
+                    onClick={handleClearCompare}
+                    className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600"
+                  >
+                    비교 결과 지우기
+                  </button>
+                </div>
+              ) : compareMode === 'ONE' ? (
+                remainingNewTitles.map((title) => (
+                  <div
+                    key={title}
+                    className="border border-slate-200 rounded-xl px-2.5 py-2 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2"
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                      <span className="text-sm font-bold text-slate-900 truncate min-w-0 flex-1" title={title}>
+                        {title}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => copyText(title, `📋 '${title}' 복사됨`)}
+                        className="p-1 rounded-md border border-slate-200 text-slate-500 hover:bg-slate-100 shrink-0"
+                        aria-label="제목 복사"
+                        title="제목 복사"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {TITLE_SEARCH_SITES.map((site) => (
+                        <a
+                          key={site.label}
+                          href={site.url(title)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-1.5 py-1 rounded-md border border-slate-200 text-[10px] font-bold text-slate-600 hover:bg-slate-100 whitespace-nowrap"
+                        >
+                          {site.label}
+                        </a>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => handleCompareRegisterOne(title)}
+                        className="ml-auto sm:ml-1 px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold whitespace-nowrap active:scale-95"
+                      >
+                        등록
+                      </button>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <>
+                  <label className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="w-4 h-4 accent-indigo-600"
+                      checked={bulkSelectedTitles.length === remainingNewTitles.length}
+                      onChange={(e) => setBulkExcluded(e.target.checked ? [] : [...remainingNewTitles])}
+                    />
+                    전체 선택 ({bulkSelectedTitles.length}/{remainingNewTitles.length})
+                  </label>
+                  {remainingNewTitles.map((title) => {
+                    const checked = !bulkExcluded.includes(title);
+                    return (
+                      <label
+                        key={title}
+                        className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border cursor-pointer ${
+                          checked ? 'border-indigo-200 bg-indigo-50/40' : 'border-slate-200'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="w-4 h-4 accent-indigo-600 shrink-0"
+                          checked={checked}
+                          onChange={() =>
+                            setBulkExcluded((prev) =>
+                              prev.includes(title) ? prev.filter((t) => t !== title) : [...prev, title]
+                            )
+                          }
+                        />
+                        <span className="text-sm font-bold text-slate-900 truncate min-w-0">{title}</span>
+                      </label>
+                    );
+                  })}
+                </>
+              )}
+            </div>
+
+            {/* 아래 고정 버튼 */}
+            {remainingNewTitles.length > 0 && (
+              <div className="px-4 py-3 border-t border-slate-100 shrink-0 space-y-1.5">
+                {compareMode === 'BULK' && (
+                  <p className="text-[10px] font-bold text-slate-400 text-center">
+                    회차 0화 · 분류 연재중으로 등록 · 7일간 신규 탭에 모입니다
+                  </p>
+                )}
+                <div className="flex gap-2">
+                  {compareMode === 'ONE' && (
+                    <button
+                      type="button"
+                      onClick={() => copyText(remainingNewTitles.join('\n'), `📋 새 제목 ${remainingNewTitles.length}개 복사됨`)}
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-extrabold text-slate-700"
+                    >
+                      <Copy className="w-3.5 h-3.5" />전체 복사
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleDownloadNewTitles}
+                    className="flex-1 inline-flex items-center justify-center gap-1 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-extrabold text-slate-700"
+                  >
+                    <Download className="w-3.5 h-3.5" />txt 다운로드
+                  </button>
+                  {compareMode === 'BULK' && (
+                    <button
+                      type="button"
+                      onClick={handleCompareRegisterBulk}
+                      disabled={bulkSelectedTitles.length === 0 || isBulkSaving}
+                      className="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-extrabold"
+                    >
+                      {isBulkSaving ? '등록 중…' : `선택한 ${bulkSelectedTitles.length}개 등록`}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {quickMemoModal.isOpen && (
         <div 
           onClick={() => setQuickMemoModal((prev) => ({ ...prev, isOpen: false }))}
