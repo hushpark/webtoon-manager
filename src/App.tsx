@@ -134,7 +134,8 @@ interface TitleCompareResult {
   fileName: string;
   totalCount: number;     // 파일에서 읽은 제목 수 (파일 내 중복 제거 후)
   duplicateCount: number; // 비교 당시 이미 등록돼 있던 수
-  titles: string[];       // 비교 당시 새 제목 목록
+  titles: string[];       // 비교 당시 새 제목 목록 (뺀 제목은 여기서 제거)
+  removedCount?: number;  // 등록하지 않기로 하고 뺀 제목 수
   createdAt: string;
 }
 
@@ -458,6 +459,21 @@ export default function App() {
     } catch (err) {
       setErrorMessage(`⚠️ 파일을 읽지 못했습니다. (${err instanceof Error ? err.message : String(err)})`);
     }
+  };
+
+  // 등록하지 않을 제목을 비교 목록에서 빼기
+  const handleRemoveCompareTitle = (title: string) => {
+    setCompareResult((prev) =>
+      prev
+        ? {
+            ...prev,
+            titles: prev.titles.filter((t) => t !== title),
+            removedCount: (prev.removedCount || 0) + 1
+          }
+        : prev
+    );
+    setBulkExcluded((prev) => prev.filter((t) => t !== title));
+    showToast(`🗑️ '${title}' 목록에서 뺐습니다`);
   };
 
   const handleClearCompare = () => {
@@ -2513,7 +2529,9 @@ export default function App() {
                 <div className="text-[10px] font-bold text-slate-500">파일 제목</div>
               </div>
               <div className="bg-slate-50 rounded-lg py-1.5 text-center">
-                <div className="text-base font-black text-slate-800">{compareResult.totalCount - remainingNewTitles.length}</div>
+                <div className="text-base font-black text-slate-800">
+                  {compareResult.totalCount - remainingNewTitles.length - (compareResult.removedCount || 0)}
+                </div>
                 <div className="text-[10px] font-bold text-slate-500">이미 있음</div>
               </div>
               <div className="bg-emerald-50 rounded-lg py-1.5 text-center">
@@ -2521,6 +2539,12 @@ export default function App() {
                 <div className="text-[10px] font-bold text-emerald-700">새 제목</div>
               </div>
             </div>
+
+            {(compareResult.removedCount || 0) > 0 && (
+              <p className="px-4 pt-1.5 text-[10px] font-bold text-slate-400 text-right shrink-0">
+                등록하지 않기로 뺀 제목 {compareResult.removedCount}개
+              </p>
+            )}
 
             {/* 방식 선택 */}
             <div className="grid grid-cols-2 gap-1 mx-4 mt-2.5 p-1 bg-slate-100 rounded-xl shrink-0 text-xs font-extrabold">
@@ -2572,6 +2596,15 @@ export default function App() {
                         title="제목 복사"
                       >
                         <Copy className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCompareTitle(title)}
+                        className="p-1 rounded-md border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 shrink-0"
+                        aria-label="목록에서 빼기"
+                        title="등록하지 않음 · 목록에서 빼기"
+                      >
+                        <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
@@ -2626,7 +2659,20 @@ export default function App() {
                             )
                           }
                         />
-                        <span className="text-sm font-bold text-slate-900 truncate min-w-0">{title}</span>
+                        <span className="text-sm font-bold text-slate-900 truncate min-w-0 flex-1">{title}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleRemoveCompareTitle(title);
+                          }}
+                          className="p-1 rounded-md border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 shrink-0"
+                          aria-label="목록에서 빼기"
+                          title="등록하지 않음 · 목록에서 빼기"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
                       </label>
                     );
                   })}
