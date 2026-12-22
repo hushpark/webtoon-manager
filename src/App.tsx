@@ -401,6 +401,8 @@ export default function App() {
   const [bulkExcluded, setBulkExcluded] = useState<string[]>([]);
   const [isBulkSaving, setIsBulkSaving] = useState(false);
   const compareFileInputRef = useRef<HTMLInputElement>(null);
+  // 비교 창의 [등록]으로 넘긴 제목 (그 제목을 등록하면 비교 창으로 자동 복귀)
+  const compareReturnTitleRef = useRef<string | null>(null);
 
   // 비교 결과를 이 브라우저에 저장
   useEffect(() => {
@@ -513,6 +515,7 @@ export default function App() {
 
   // 1번 방식: 위쪽 입력칸에 제목을 넣고 창 닫기
   const handleCompareRegisterOne = (title: string) => {
+    compareReturnTitleRef.current = title;
     setIsCompareOpen(false);
     setSearchInput(title);
     executeSearch(title);
@@ -1005,7 +1008,14 @@ export default function App() {
     if (!error) {
       alert(`✅ 신규 등록 완료: '${title}' (${selectedStatus})`);
       handleReset();
-      fetchAllWorks();
+      await fetchAllWorks();
+
+      // 제목 비교 창에서 넘어온 제목이면 비교 창으로 다시 돌아가기
+      const returnTitle = compareReturnTitleRef.current;
+      if (returnTitle && titleCompareKey(returnTitle) === titleCompareKey(title)) {
+        compareReturnTitleRef.current = null;
+        setIsCompareOpen(true);
+      }
     } else {
       setErrorMessage(`등록에 실패했습니다. (${error.message})`);
     }
