@@ -126,6 +126,99 @@ const CUSTOM_FILTER_TYPE_OPTIONS: { type: CustomFilterType; label: string; place
 ];
 
 // ================================
+// 🔤 영타 → 한글 자동 변환 (두벌식 자판 위치 기준)
+// ================================
+const KO_KEY_MAP: Record<string, string> = {
+  q: 'ㅂ', w: 'ㅈ', e: 'ㄷ', r: 'ㄱ', t: 'ㅅ', y: 'ㅛ', u: 'ㅕ', i: 'ㅑ', o: 'ㅐ', p: 'ㅔ',
+  a: 'ㅁ', s: 'ㄴ', d: 'ㅇ', f: 'ㄹ', g: 'ㅎ', h: 'ㅗ', j: 'ㅓ', k: 'ㅏ', l: 'ㅣ',
+  z: 'ㅋ', x: 'ㅌ', c: 'ㅊ', v: 'ㅍ', b: 'ㅠ', n: 'ㅜ', m: 'ㅡ',
+  Q: 'ㅃ', W: 'ㅉ', E: 'ㄸ', R: 'ㄲ', T: 'ㅆ', O: 'ㅒ', P: 'ㅖ'
+};
+const KO_CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const KO_JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+const KO_JONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const KO_VOWEL_COMB: Record<string, string> = {
+  'ㅗㅏ': 'ㅘ', 'ㅗㅐ': 'ㅙ', 'ㅗㅣ': 'ㅚ', 'ㅜㅓ': 'ㅝ', 'ㅜㅔ': 'ㅞ', 'ㅜㅣ': 'ㅟ', 'ㅡㅣ': 'ㅢ'
+};
+const KO_JONG_COMB: Record<string, string> = {
+  'ㄱㅅ': 'ㄳ', 'ㄴㅈ': 'ㄵ', 'ㄴㅎ': 'ㄶ', 'ㄹㄱ': 'ㄺ', 'ㄹㅁ': 'ㄻ', 'ㄹㅂ': 'ㄼ',
+  'ㄹㅅ': 'ㄽ', 'ㄹㅌ': 'ㄾ', 'ㄹㅍ': 'ㄿ', 'ㄹㅎ': 'ㅀ', 'ㅂㅅ': 'ㅄ'
+};
+const KO_JONG_SPLIT: Record<string, [string, string]> = Object.fromEntries(
+  Object.entries(KO_JONG_COMB).map(([pair, comb]) => [comb, [pair[0], pair[1]] as [string, string]])
+);
+
+const convertEngToKor = (input: string) => {
+  let result = '';
+  let cho: string | null = null;
+  let jung: string | null = null;
+  let jong: string | null = null;
+
+  const flush = () => {
+    if (cho && jung) {
+      const code = 0xac00 + (KO_CHO.indexOf(cho) * 21 + KO_JUNG.indexOf(jung)) * 28 + KO_JONG.indexOf(jong || '');
+      result += String.fromCharCode(code);
+    } else {
+      result += (cho || '') + (jung || '');
+    }
+    cho = null;
+    jung = null;
+    jong = null;
+  };
+
+  for (const ch of input) {
+    const jamo = KO_KEY_MAP[ch] ?? KO_KEY_MAP[ch.toLowerCase()];
+    if (!jamo) {
+      flush();
+      result += ch;
+      continue;
+    }
+
+    const isVowel = KO_JUNG.includes(jamo);
+    if (!isVowel) {
+      if (cho && jung) {
+        if (!jong) {
+          if (KO_JONG.includes(jamo)) jong = jamo;
+          else { flush(); cho = jamo; }
+        } else {
+          const comb: string | undefined = KO_JONG_COMB[jong + jamo];
+          if (comb) jong = comb;
+          else { flush(); cho = jamo; }
+        }
+      } else {
+        flush();
+        cho = jamo;
+      }
+    } else {
+      if (cho && jung && jong) {
+        // 받침이 다음 글자의 첫소리로 넘어감 (예: 각 + ㅏ → 가가)
+        const split: [string, string] | undefined = KO_JONG_SPLIT[jong];
+        const nextCho: string = split ? split[1] : jong;
+        jong = split ? split[0] : null;
+        flush();
+        cho = nextCho;
+        jung = jamo;
+      } else if (jung) {
+        const comb: string | undefined = KO_VOWEL_COMB[jung + jamo];
+        if (comb) jung = comb;
+        else { flush(); jung = jamo; }
+      } else {
+        jung = jamo;
+      }
+    }
+  }
+  flush();
+  return result;
+};
+
+// 영문이 섞인 입력을 한글로 바꿔 볼 가치가 있는지 (변환 결과가 달라지는 경우만)
+const getKoConversion = (text: string) => {
+  if (!/[a-zA-Z]/.test(text)) return null;
+  const converted = convertEngToKor(text);
+  return converted !== text && /[가-힣]/.test(converted) ? converted : null;
+};
+
+// ================================
 // 📂 제목 파일 비교 관련
 // ================================
 const TITLE_COMPARE_STORAGE_KEY = 'webtoon_title_compare_v1';
@@ -242,6 +335,8 @@ export default function App() {
   });
 
   const [suggestions, setSuggestions] = useState<Work[]>([]);
+  // 영타로 잘못 친 경우의 한글 변환 결과 (자동완성 맨 위에 표시)
+  const [koConvertSuggestion, setKoConvertSuggestion] = useState<string | null>(null);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
   const [currentTheme, setCurrentTheme] = useState<ThemeType>('COBALT');
@@ -568,6 +663,16 @@ export default function App() {
     }
   };
 
+  // 페이지 세로 스크롤바 자리 항상 확보 (스크롤바가 생겼다 사라지며 화면이 좌우로 움찔하는 현상 방지)
+  useEffect(() => {
+    const root = document.documentElement;
+    const prev = root.style.scrollbarGutter;
+    root.style.scrollbarGutter = 'stable';
+    return () => {
+      root.style.scrollbarGutter = prev;
+    };
+  }, []);
+
   // 커스텀 필터 변경 시 localStorage 동기화
   useEffect(() => {
     try {
@@ -846,6 +951,7 @@ export default function App() {
 
     if (!trimmed) {
       setSuggestions([]);
+      setKoConvertSuggestion(null);
       setShowSuggestions(false);
       setSearchState({ type: 'IDLE' });
       setSelectedStatus('');
@@ -858,21 +964,34 @@ export default function App() {
     }
 
     const cleaned = cleanTitle(trimmed);
-    const matches = allWorks.filter(w => cleanTitle(w.title).includes(cleaned));
+    const findMatches = (key: string) =>
+      allWorks
+        .filter((w) => cleanTitle(w.title).includes(key))
+        .sort((a, b) => {
+          const aStartsWith = cleanTitle(a.title).startsWith(key);
+          const bStartsWith = cleanTitle(b.title).startsWith(key);
+          if (aStartsWith && !bStartsWith) return -1;
+          if (!aStartsWith && bStartsWith) return 1;
+          return a.title.localeCompare(b.title, 'ko');
+        });
 
-    const sortedMatches = matches.sort((a, b) => {
-      const aClean = cleanTitle(a.title);
-      const bClean = cleanTitle(b.title);
-      const aStartsWith = aClean.startsWith(cleaned);
-      const bStartsWith = bClean.startsWith(cleaned);
+    const sortedMatches = findMatches(cleaned);
 
-      if (aStartsWith && !bStartsWith) return -1;
-      if (!aStartsWith && bStartsWith) return 1;
+    // 🔤 친 그대로 찾은 결과가 없고, 영문이 섞여 있으면 한글 자판 위치로 바꿔서 다시 찾기
+    let koConverted: string | null = null;
+    let koMatches: Work[] = [];
+    if (sortedMatches.length === 0) {
+      const converted = getKoConversion(trimmed);
+      if (converted) {
+        koMatches = findMatches(cleanTitle(converted));
+        // 결과가 있거나, 낱자(ㄱ, ㅏ) 없이 완성된 글자 2자 이상으로 바뀐 경우에만 제안 (영문 제목 오인 방지)
+        const syllableCount = (converted.match(/[가-힣]/g) || []).length;
+        if (koMatches.length > 0 || (!/[ㄱ-ㅎㅏ-ㅣ]/.test(converted) && syllableCount >= 2)) koConverted = converted;
+      }
+    }
 
-      return a.title.localeCompare(b.title, 'ko');
-    });
-
-    setSuggestions(sortedMatches);
+    setKoConvertSuggestion(koConverted);
+    setSuggestions(sortedMatches.length > 0 ? sortedMatches : koMatches);
     setShowSuggestions(true);
 
     if (searchState.type !== 'EXACT_MATCH') {
@@ -1496,6 +1615,7 @@ export default function App() {
             <input
               ref={searchInputRef}
               type="text"
+              lang="ko"
               className="w-full pl-11 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-base text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-slate-200 transition-all"
               placeholder="작품 제목을 입력하세요..."
               value={searchInput}
@@ -1514,12 +1634,27 @@ export default function App() {
             )}
 
             {/* 자동완성 목록 */}
-            {showSuggestions && suggestions.length > 0 && (
-              <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-300 rounded-xl shadow-2xl z-50 overflow-hidden max-h-[300px] sm:max-h-[320px] overflow-y-auto">
+            {showSuggestions && (suggestions.length > 0 || koConvertSuggestion) && (
+              <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-300 rounded-xl shadow-2xl z-50 overflow-hidden max-h-[300px] sm:max-h-[320px] overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
                 <div className="sticky top-0 z-10 p-2.5 text-xs font-extrabold text-slate-500 bg-slate-100 border-b border-slate-200 flex justify-between items-center shadow-xs">
                   <span>연관 작품 ({suggestions.length}개)</span>
                   <span className="text-[10px] text-slate-400 font-normal">가나다순 정렬됨</span>
                 </div>
+                {koConvertSuggestion && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      handleInputChange(koConvertSuggestion);
+                      searchInputRef.current?.focus();
+                    }}
+                    className="w-full text-left px-3 py-2.5 bg-emerald-50 hover:bg-emerald-100 border-b border-emerald-100 flex items-center gap-2 transition-colors"
+                  >
+                    <span className="text-[11px] font-black text-emerald-700 shrink-0">🔤 한글로 바꿔서 검색</span>
+                    <span className="text-sm font-bold text-slate-900 truncate min-w-0">{koConvertSuggestion}</span>
+                    <span className="ml-auto text-[10px] font-bold text-emerald-600 shrink-0 hidden sm:inline">눌러서 입력칸 바꾸기</span>
+                  </button>
+                )}
                 {suggestions.map((work) => {
                   const myEp = work.my_episode || 0;
                   const totalEp = work.episode || 0;
