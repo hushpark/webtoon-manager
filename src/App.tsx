@@ -2593,9 +2593,10 @@ export default function App() {
                 remainingNewTitles.map((title) => (
                   <div
                     key={title}
-                    className="border border-slate-200 rounded-xl px-2.5 py-2 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2"
+                    className="border border-slate-200 rounded-xl px-2.5 py-2 flex flex-col gap-1.5"
                   >
-                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                    {/* 윗줄: 제목 + 복사 + 빼기 */}
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <span className="text-sm font-bold text-slate-900 truncate min-w-0 flex-1" title={title}>
                         {title}
                       </span>
@@ -2618,7 +2619,8 @@ export default function App() {
                         <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
+                    {/* 아랫줄: 검색 사이트(왼쪽) + 등록(오른쪽 끝) */}
+                    <div className="flex items-center gap-1 min-w-0">
                       {TITLE_SEARCH_SITES.map((site) => (
                         <a
                           key={site.label}
@@ -2633,7 +2635,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleCompareRegisterOne(title)}
-                        className="ml-auto sm:ml-1 px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold whitespace-nowrap active:scale-95"
+                        className="ml-auto shrink-0 px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold whitespace-nowrap active:scale-95"
                       >
                         등록
                       </button>
