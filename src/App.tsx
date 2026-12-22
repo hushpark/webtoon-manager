@@ -144,7 +144,8 @@ const TITLE_SEARCH_SITES: { label: string; url: (q: string) => string }[] = [
   { label: '네이버', url: (q) => `https://search.naver.com/search.naver?query=${encodeURIComponent(q)}` },
   { label: 'N웹툰', url: (q) => `https://comic.naver.com/search?keyword=${encodeURIComponent(q)}` },
   { label: '카카오', url: (q) => `https://page.kakao.com/search/result?keyword=${encodeURIComponent(q)}` },
-  { label: '시리즈', url: (q) => `https://series.naver.com/search/search.series?t=all&fs=default&q=${encodeURIComponent(q)}` }
+  { label: '시리즈', url: (q) => `https://series.naver.com/search/search.series?t=all&fs=default&q=${encodeURIComponent(q)}` },
+  { label: '무툰', url: (q) => `https://www.mootoon.co.kr/comic/hdsch.mg?hdsch=${encodeURIComponent(q)}` }
 ];
 
 // 비교용 키: 띄어쓰기·특수문자·대소문자 무시
