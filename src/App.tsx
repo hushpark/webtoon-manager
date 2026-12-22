@@ -2638,11 +2638,12 @@ export default function App() {
       {isCompareOpen && compareResult && (
         <div
           onClick={() => setIsCompareOpen(false)}
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-fade-in"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-start justify-center px-3 pt-[6dvh] pb-3 sm:px-4 sm:pt-[7vh] animate-fade-in"
         >
+          {/* 위쪽 위치를 고정: 제목을 등록·삭제해도 창이 가운데로 움직이지 않고 아래쪽만 줄어듦 */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[520px] h-[85dvh] sm:h-auto sm:max-h-[85vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+            className="w-full max-w-[520px] h-[86dvh] sm:h-auto sm:max-h-[86vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
           >
             {/* 머리 */}
             <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 shrink-0">
