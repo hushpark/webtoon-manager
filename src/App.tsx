@@ -836,7 +836,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [searchState, selectedStatus, episodeInput, myEpisodeInput, memoInput, searchInput, quickMemoModal.isOpen, isFilterOpen, isCompareOpen]);
+  }, [searchState, selectedStatus, episodeInput, myEpisodeInput, memoInput, seasonInput, searchInput, allWorks, quickMemoModal.isOpen, isFilterOpen, isCompareOpen]);
 
   useEffect(() => {
     const handleMove = (clientY: number, clientX: number) => {
@@ -1095,9 +1095,23 @@ export default function App() {
     }
   };
 
+  // 입력칸 제목 상태
+  // - 기존 작품을 고른 뒤 제목을 고친 경우(isTitleEdited): [이동/수정] = 제목 변경, [신규 등록] = 새 작품으로 등록
+  const typedTitleClean = cleanTitle(searchInput.trim());
+  const isTitleEdited =
+    searchState.type === 'EXACT_MATCH' &&
+    typedTitleClean !== '' &&
+    typedTitleClean !== cleanTitle(searchState.work.title);
+  const typedTitleExists = typedTitleClean !== '' && allWorks.some((w) => cleanTitle(w.title) === typedTitleClean);
+  const canRegisterNew = (searchState.type === 'NEW_WORK' || isTitleEdited) && !typedTitleExists;
+
   const handleRegister = async () => {
-    if (searchState.type !== 'NEW_WORK') {
-      setErrorMessage('⚠️ 미등록 신규 작품 상태일 때만 등록이 가능합니다.');
+    if (!canRegisterNew) {
+      setErrorMessage(
+        typedTitleExists
+          ? '⚠️ 같은 제목의 작품이 이미 등록되어 있습니다.'
+          : '⚠️ 미등록 신규 작품 상태일 때만 등록이 가능합니다.'
+      );
       return;
     }
     if (!selectedStatus) {
@@ -1736,6 +1750,25 @@ export default function App() {
               </div>
             )}
 
+            {!loading && isTitleEdited && searchState.type === 'EXACT_MATCH' && (
+              <div className="bg-amber-50 border border-amber-300 p-2.5 rounded-xl text-[11px] sm:text-xs text-amber-900 space-y-1">
+                <div className="font-extrabold text-amber-800 text-xs sm:text-sm">✏️ 제목이 바뀌었습니다</div>
+                {typedTitleExists ? (
+                  <div>같은 제목의 작품이 이미 있어 신규 등록은 할 수 없습니다.</div>
+                ) : (
+                  <>
+                    <div>
+                      <strong>[신규 등록]</strong> '{searchInput.trim()}'을(를) 새 작품으로 추가 (기존 작품은 그대로)
+                    </div>
+                    <div>
+                      <strong>[이동/수정]</strong> '{searchState.work.title}'의 제목을 '{searchInput.trim()}'(으)로 변경
+                    </div>
+                    <div className="text-amber-700/80">신규 등록 시 지금 입력된 회차·분류·시즌으로 저장됩니다.</div>
+                  </>
+                )}
+              </div>
+            )}
+
             {!loading && searchState.type === 'EXACT_MATCH' && (
               <div className="bg-blue-50 border border-blue-200 p-2.5 rounded-xl text-xs sm:text-sm text-blue-900 space-y-1">
                 <div className="font-extrabold text-blue-700 text-sm flex items-center justify-between gap-2">
@@ -2078,6 +2111,20 @@ export default function App() {
               <div
                 className={`${isQuickMenuOpen ? 'flex animate-fade-in' : 'hidden'} sm:flex flex-col gap-2`}
               >
+                {canRegisterNew && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsQuickMenuOpen(false);
+                      handleRegister();
+                    }}
+                    className={`flex items-center gap-1.5 px-3 py-2.5 sm:px-3.5 sm:py-3 rounded-2xl font-bold text-xs shadow-2xl backdrop-blur-md transition-all active:scale-95 border whitespace-nowrap ${themeStyles.secondaryBtn} text-white border-emerald-400/50 shadow-emerald-500/40`}
+                    title="고친 제목을 새 작품으로 등록 (Alt+1)"
+                  >
+                    <PlusCircle className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+                    <span className="inline">신규 등록</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -2936,10 +2983,10 @@ export default function App() {
         <div className="w-full max-w-xl grid grid-cols-3 gap-2">
           <button
             type="button"
-            disabled={searchState.type !== 'NEW_WORK'}
+            disabled={!canRegisterNew}
             onClick={handleRegister}
             className={`py-3 rounded-xl font-extrabold text-xs sm:text-sm shadow-xs transition-all flex items-center justify-center gap-1.5 border ${
-              searchState.type === 'NEW_WORK'
+              canRegisterNew
                 ? `${themeStyles.secondaryBtn} text-white border-emerald-400/50 shadow-emerald-500/20 active:scale-95 cursor-pointer`
                 : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-60'
             }`}
