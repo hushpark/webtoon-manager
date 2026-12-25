@@ -2225,9 +2225,10 @@ export default function App() {
               <span>전체 목록 ({filteredAndSortedWorks.length})</span>
             </span>
 
-            <div className="flex items-center gap-1.5 shrink-0" data-no-drag="true">
+            {/* 오른쪽 버튼 묶음: 남는 폭 안에서만 차지 (정렬 상자가 줄어들어 카드 밖으로 밀려나지 않음) */}
+            <div className="flex items-center justify-end gap-1.5 min-w-0 flex-1" data-no-drag="true">
               {/* [필터] 팝오버 트리거 버튼 (평소 높이를 차지하지 않음) */}
-              <div className="relative" ref={filterPopoverRef}>
+              <div className="relative shrink-0" ref={filterPopoverRef}>
                 <button
                   ref={filterButtonRef}
                   type="button"
@@ -2445,7 +2446,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleCompareButton}
-                className={`relative inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold border transition-all active:scale-95 cursor-pointer ${
+                className={`relative shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] sm:text-xs font-extrabold border transition-all active:scale-95 cursor-pointer ${
                   remainingNewTitles.length > 0
                     ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
                     : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -2472,7 +2473,7 @@ export default function App() {
               <select
                 value={sortOption}
                 onChange={(e) => setSortOption(e.target.value as SortOption)}
-                className="bg-slate-50 border border-slate-200 text-slate-700 text-[11px] sm:text-xs rounded-lg px-1.5 sm:px-2 py-1 focus:outline-none focus:border-indigo-500 cursor-pointer font-bold shadow-2xs"
+                className="min-w-0 w-full max-w-[230px] truncate bg-slate-50 border border-slate-200 text-slate-700 text-[11px] sm:text-xs rounded-lg px-1.5 sm:px-2 py-1 focus:outline-none focus:border-indigo-500 cursor-pointer font-bold shadow-2xs"
                 title="동점일 경우 최근 본 날짜 및 가나다순으로 2차 자동 정렬됩니다"
               >
                 <optgroup label="── 내가 본 날짜 ──">
