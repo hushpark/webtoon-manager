@@ -1709,6 +1709,25 @@ export default function App() {
             )}
           </div>
 
+          {/* 🌐 입력한 제목으로 외부 사이트 검색 (제목을 쳤을 때만 표시 · 새 탭으로 열림) */}
+          {searchInput.trim() && (
+            <div className="flex items-center gap-1 -mt-1 overflow-x-auto [scrollbar-width:none]">
+              <span className="text-[11px] font-bold text-slate-400 shrink-0 mr-0.5">🌐</span>
+              {TITLE_SEARCH_SITES.map((site) => (
+                <a
+                  key={site.label}
+                  href={site.url(searchInput.trim())}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2 py-1 rounded-md border border-slate-200 bg-white text-[11px] font-bold text-slate-600 hover:bg-slate-100 hover:text-indigo-700 whitespace-nowrap shrink-0 active:scale-95 transition-all"
+                  title={`'${searchInput.trim()}'을(를) ${site.label}에서 검색`}
+                >
+                  {site.label}
+                </a>
+              ))}
+            </div>
+          )}
+
           {/* 상태 안내 영역 + [📝 비고] 인라인 토글 버튼 및 펼쳐지는 메모 입력창 */}
           <div className="min-h-[64px] flex flex-col justify-center space-y-2">
             {loading && (
