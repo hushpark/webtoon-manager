@@ -1902,6 +1902,11 @@ export default function App() {
           </div>
         </section>
 
+        {/* 모바일 전용: 첫 번째·두 번째 카드 사이에 플로팅 버튼 자리 확보 (버튼은 두 번째 카드 위쪽 바깥에 표시) */}
+        {(searchState.type === 'NEW_WORK' || searchState.type === 'EXACT_MATCH') && (
+          <div className="sm:hidden h-7" aria-hidden="true" />
+        )}
+
         {/* 2 & 3. 상단 회차 및 분류 구역 */}
         <section className={`bg-white border ${themeStyles.cardBorder} rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-3 transition-colors relative z-20`}>
           
@@ -2090,7 +2095,7 @@ export default function App() {
           {searchState.type === 'NEW_WORK' && (
             <aside
               aria-label="빠른 실행 메뉴"
-              className="absolute right-2 sm:-right-24 top-16 sm:top-20 z-40 flex flex-col gap-2 pointer-events-auto"
+              className="absolute right-1 -top-[50px] sm:-right-24 sm:top-20 z-40 flex flex-col gap-2 pointer-events-auto"
             >
               <button
                 type="button"
@@ -2109,7 +2114,7 @@ export default function App() {
             <aside
               ref={quickMenuRef}
               aria-label="빠른 실행 메뉴"
-              className="absolute right-2 sm:-right-24 top-16 sm:top-20 z-40 flex flex-row-reverse items-start gap-2 sm:flex-col sm:items-stretch pointer-events-auto"
+              className="absolute right-1 -top-[50px] sm:-right-24 sm:top-20 z-40 flex flex-row-reverse items-start gap-2 sm:flex-col sm:items-stretch pointer-events-auto"
             >
               {/* 모바일 전용 ⚡ 토글 버튼 */}
               <button
