@@ -1902,11 +1902,6 @@ export default function App() {
           </div>
         </section>
 
-        {/* 모바일 전용: 첫 번째·두 번째 카드 사이에 플로팅 버튼 자리 확보 (버튼은 두 번째 카드 위쪽 바깥에 표시) */}
-        {(searchState.type === 'NEW_WORK' || searchState.type === 'EXACT_MATCH') && (
-          <div className="sm:hidden h-7" aria-hidden="true" />
-        )}
-
         {/* 2 & 3. 상단 회차 및 분류 구역 */}
         <section className={`bg-white border ${themeStyles.cardBorder} rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-3 transition-colors relative z-20`}>
           
@@ -2095,13 +2090,13 @@ export default function App() {
           {searchState.type === 'NEW_WORK' && (
             <aside
               aria-label="빠른 실행 메뉴"
-              className="absolute right-1 -top-[50px] sm:-right-24 sm:top-20 z-40 flex flex-col gap-2 pointer-events-auto"
+              className="absolute right-2 -top-4 sm:-right-24 sm:top-20 z-40 flex flex-col gap-2 pointer-events-auto"
             >
               <button
                 type="button"
                 onClick={handleRegister}
                 aria-label="신규 등록"
-                className={`flex items-center justify-center gap-1.5 w-10 h-10 rounded-full sm:w-auto sm:h-auto sm:px-3.5 sm:py-3 sm:rounded-2xl font-bold text-xs shadow-2xl backdrop-blur-md transition-all active:scale-95 border ${themeStyles.secondaryBtn} text-white border-emerald-400/50 shadow-emerald-500/40`}
+                className={`flex items-center justify-center gap-1.5 w-9 h-9 rounded-full sm:w-auto sm:h-auto sm:px-3.5 sm:py-3 sm:rounded-2xl font-bold text-xs shadow-2xl backdrop-blur-md transition-all active:scale-95 border ${themeStyles.secondaryBtn} text-white border-emerald-400/50 shadow-emerald-500/40`}
                 title="신규 등록 (Alt+1)"
               >
                 <PlusCircle className="w-5 h-5 shrink-0" />
@@ -2114,7 +2109,7 @@ export default function App() {
             <aside
               ref={quickMenuRef}
               aria-label="빠른 실행 메뉴"
-              className="absolute right-1 -top-[50px] sm:-right-24 sm:top-20 z-40 flex flex-row-reverse items-start gap-2 sm:flex-col sm:items-stretch pointer-events-auto"
+              className="absolute right-2 -top-4 sm:-right-24 sm:top-20 z-40 flex flex-row-reverse items-start gap-2 sm:flex-col sm:items-stretch pointer-events-auto"
             >
               {/* 모바일 전용 ⚡ 토글 버튼 */}
               <button
@@ -2122,7 +2117,7 @@ export default function App() {
                 onClick={() => setIsQuickMenuOpen((prev) => !prev)}
                 aria-label={isQuickMenuOpen ? '빠른 실행 메뉴 닫기' : '빠른 실행 메뉴 열기'}
                 aria-expanded={isQuickMenuOpen}
-                className={`sm:hidden flex items-center justify-center w-10 h-10 rounded-full shadow-2xl backdrop-blur-md transition-all active:scale-95 border text-white ${
+                className={`sm:hidden flex items-center justify-center w-9 h-9 rounded-full shadow-2xl backdrop-blur-md transition-all active:scale-95 border text-white ${
                   isQuickMenuOpen
                     ? 'bg-slate-700 border-slate-500/50 shadow-slate-500/40'
                     : `${themeStyles.primaryBtn} border-indigo-400/50 shadow-indigo-500/40`
